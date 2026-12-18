@@ -1,14 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import Peer from 'peerjs'
+import Peer, { type DataConnection } from 'peerjs'
 import { QRCodeSVG } from 'qrcode.react'
 function Smartphone({ hostId }: { hostId: string }) {
    const videoRef = useRef<HTMLVideoElement>(null)
+     const connRef = useRef<DataConnection | null>(null)
       useEffect(() => {
     let stream: MediaStream | null = null
     const peer = new Peer()
         function tryCall() {
       if (peer.open && stream) {
         peer.call(hostId, stream)
+                const conn = peer.connect(hostId)
+        conn.on('open', () => {
+          connRef.current = conn
+          conn.send('接続完了!')
+        })
+        conn.on('close', () => {
+          if (connRef.current == conn) {
+            connRef.current = null
+          }
+        })
       }
     }
 
@@ -41,6 +52,7 @@ function Smartphone({ hostId }: { hostId: string }) {
     return () => {
       stream?.getTracks().forEach((track) => track.stop())
       stream = null
+            connRef.current = null
       peer.destroy()
     }
   }, [hostId])
@@ -99,6 +111,11 @@ function App() {
 
     peer.on('open', (id) => {
       setPeerId(id)
+    })
+        peer.on('connection', (conn) => {
+      conn.on('data', (data) => {
+        console.log(conn.peer, data)
+      })
     })
         peer.on('call', (call) => {
       call.answer()
